@@ -1,0 +1,22 @@
+{
+  "name": "save-on-labour-suite",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "scripts": {
+    "dev": "npm run dev:admin",
+    "dev:all": "concurrently -n admin,marketing -c blue,green \"npm run dev:admin\" \"npm run dev:marketing\"",
+    "dev:admin": "npm --workspace apps/admin run dev",
+    "dev:mobile": "npm --workspace apps/mobile run start",
+    "dev:marketing": "npm --workspace apps/marketing run dev"
+  },
+  "dependencies": {
+    "styled-components": "^6.4.0"
+  }
+}

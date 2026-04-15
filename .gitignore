@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env.local
+.env*.local
+.sanity/
+*.tgz
+apps/admin/node_modules/
+apps/marketing/node_modules/
+apps/mobile/node_modules/
