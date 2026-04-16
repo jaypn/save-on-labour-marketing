@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 type HeaderProps = {
-  dashboardUrl: string;
+  dashboardUrl?: string;
 };
 
 const navItems = [
@@ -77,7 +77,7 @@ export default function Header({ dashboardUrl }: HeaderProps) {
             {item.label}
           </a>
         ))}
-        <a className="header-nav-item nav-cta" href={dashboardUrl}>Admin Login</a>
+        {dashboardUrl ? <a className="header-nav-item nav-cta" href={dashboardUrl}>Admin Login</a> : null}
         <a className="header-nav-item btn btn-primary topbar-cta" href="#quote">Request a Quote</a>
 
         <button
@@ -105,9 +105,11 @@ export default function Header({ dashboardUrl }: HeaderProps) {
             {item.label}
           </a>
         ))}
-        <a className="nav-cta mobile-cta" href={dashboardUrl} onClick={closeMenu}>
-          Admin Login
-        </a>
+        {dashboardUrl ? (
+          <a className="nav-cta mobile-cta" href={dashboardUrl} onClick={closeMenu}>
+            Admin Login
+          </a>
+        ) : null}
       </nav>
     </header>
   );

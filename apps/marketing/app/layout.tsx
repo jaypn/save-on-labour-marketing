@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 
-const siteUrl = process.env.NEXT_PUBLIC_MARKETING_URL || 'http://localhost:3001';
+const siteUrl = process.env.NEXT_PUBLIC_MARKETING_URL;
 
 export const metadata: Metadata = {
   title: {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   },
   description:
     'Construction workforce management platform for clock-ins, projects, payroll, and invoicing.',
-  metadataBase: new URL(siteUrl),
+  metadataBase: siteUrl ? new URL(siteUrl) : undefined,
   openGraph: {
     title: 'Save On Labour Workforce Suite',
     description:
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     images: [
       {
-        url: `${siteUrl}/og-image.png`,
+        url: siteUrl ? `${siteUrl}/og-image.png` : '/og-image.png',
         width: 1200,
         height: 630,
         alt: 'Save On Labour Workforce Suite',

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export async function POST(req: Request) {
   try {
@@ -19,12 +19,15 @@ export async function POST(req: Request) {
       return Response.json({ error: 'Company, contact name, and email are required.' }, { status: 400 });
     }
 
-    if (url && key) {
-      const supabase = createClient(url, key);
-      await supabase.from('marketing_leads').insert(payload);
-    } else {
-      console.log('Marketing lead (dev fallback):', payload);
+    if (!url || !key) {
+      return Response.json(
+        { error: 'Missing SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.' },
+        { status: 500 }
+      );
     }
+
+    const supabase = createClient(url, key);
+    await supabase.from('marketing_leads').insert(payload);
 
     return Response.json({ success: true });
   } catch (error: any) {

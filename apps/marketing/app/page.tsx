@@ -6,7 +6,7 @@ import ProjectGrid from "../components/ProjectGrid";
 import { getBeforeAfterItems, getSanityImageUrl, hasSanityConfig } from "../lib/sanity";
 import type { BeforeAfterItem } from "../lib/sanity";
 
-const dashboardUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:3000/login';
+const dashboardUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL;
 
 const services = [
   'Driveways',

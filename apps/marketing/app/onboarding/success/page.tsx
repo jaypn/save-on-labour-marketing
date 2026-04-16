@@ -10,10 +10,14 @@ const supabase = hasSupabaseConfig ? createClient(supabaseUrl!, supabaseAnonKey!
 
 const APP_STORE_URL = process.env.NEXT_PUBLIC_APP_STORE_URL || "https://apps.apple.com/app/save-on-labour";
 const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "https://play.google.com/store/apps/details?id=com.saveonlabour";
+const WORKFORCE_APP_SCHEME = process.env.NEXT_PUBLIC_WORKFORCE_APP_SCHEME || "saveonlabourmobile://";
+const WORKFORCE_LOGIN_URL = `${WORKFORCE_APP_SCHEME.replace(/\/?$/, "")}/login`;
 
 export default function OnboardingSuccessPage() {
   const [userEmail, setUserEmail] = useState("");
   const [loading, setLoading] = useState(true);
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
+  const [launchAttempted, setLaunchAttempted] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -22,6 +26,46 @@ export default function OnboardingSuccessPage() {
     }
     checkUser();
   }, []);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    const ua = navigator.userAgent.toLowerCase();
+    const isClassicMobile = /iphone|ipad|ipod|android|mobile/.test(ua);
+    // iPadOS can report a desktop-like UA (Macintosh) while still being touch/mobile.
+    const isTouchMac = /macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+    setIsMobileDevice(isClassicMobile || isTouchMac);
+  }, []);
+
+  function openWorkerAppLogin() {
+    if (typeof window === "undefined") return;
+
+    setLaunchAttempted(true);
+
+    const anchor = document.createElement("a");
+    anchor.href = WORKFORCE_LOGIN_URL;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+
+    window.setTimeout(() => {
+      window.location.href = WORKFORCE_LOGIN_URL;
+    }, 180);
+  }
+
+  useEffect(() => {
+    if (loading || !isMobileDevice || typeof window === "undefined") {
+      return;
+    }
+
+    const launchTimer = window.setTimeout(() => {
+      openWorkerAppLogin();
+    }, 800);
+
+    return () => {
+      window.clearTimeout(launchTimer);
+    };
+  }, [isMobileDevice, loading]);
 
   async function checkUser() {
     if (!supabase) {
@@ -48,6 +92,10 @@ export default function OnboardingSuccessPage() {
     }
     await supabase.auth.signOut();
     window.location.href = "/";
+  }
+
+  function handleOpenWorkerApp() {
+    openWorkerAppLogin();
   }
 
   if (loading) {
@@ -107,8 +155,22 @@ export default function OnboardingSuccessPage() {
             <div className="mb-8">
               <h2 className="text-xl font-bold text-slate-900 mb-6">What's Next?</h2>
               <p className="text-slate-600 mb-6">
-                Download the Save On Labour worker app to start clocking in, managing your shifts, and viewing your paystubs on the go.
+                {isMobileDevice
+                  ? "We are sending you to the Save On Labour worker app sign-in screen now. If nothing opens, use the button below."
+                  : "Open the Save On Labour worker app on your phone and sign in with the password you just created. If the app is not installed yet, use the download links below."}
               </p>
+              <button
+                type="button"
+                onClick={handleOpenWorkerApp}
+                className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition"
+              >
+                Open Worker App Sign In
+              </button>
+              {launchAttempted ? (
+                <p className="mt-3 text-sm text-slate-500">
+                  If the app did not open, install it below and then open it manually.
+                </p>
+              ) : null}
             </div>
 
             {/* App Download Options */}

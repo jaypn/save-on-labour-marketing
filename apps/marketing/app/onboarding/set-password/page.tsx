@@ -9,6 +9,34 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const hasSupabaseConfig = Boolean(supabaseUrl && supabaseAnonKey);
 const supabase = hasSupabaseConfig ? createClient(supabaseUrl!, supabaseAnonKey!) : null;
 
+function readAuthParams() {
+  if (typeof window === "undefined") {
+    return {
+      accessToken: "",
+      refreshToken: "",
+      tokenHash: "",
+      type: "",
+      code: "",
+      error: "",
+      errorDescription: "",
+    };
+  }
+
+  const search = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+
+  return {
+    accessToken: hash.get("access_token") || search.get("access_token") || "",
+    refreshToken: hash.get("refresh_token") || search.get("refresh_token") || "",
+    tokenHash: search.get("token_hash") || hash.get("token_hash") || "",
+    type: search.get("type") || hash.get("type") || "",
+    code: search.get("code") || "",
+    error: search.get("error") || hash.get("error") || "",
+    errorDescription:
+      search.get("error_description") || hash.get("error_description") || "",
+  };
+}
+
 export default function SetPasswordPage() {
   const router = useRouter();
   
@@ -22,27 +50,122 @@ export default function SetPasswordPage() {
   const [message, setMessage] = useState("");
   const [hasSession, setHasSession] = useState(false);
   const [userEmail, setUserEmail] = useState("");
+  const [bootstrapping, setBootstrapping] = useState(true);
 
-  // Check if user has a valid session from the invitation link
   useEffect(() => {
     if (!supabase) {
       setMessage("Supabase is not configured for this environment.");
+      setBootstrapping(false);
       return;
     }
-    checkSession();
-  }, []);
 
-  async function checkSession() {
-    if (!supabase) return;
-    const { data } = await supabase.auth.getSession();
+    let active = true;
 
-    if (data.session?.user?.email) {
-      setHasSession(true);
-      setUserEmail(data.session.user.email);
-    } else {
-      setMessage("Invalid or expired invitation link. Please request a new one from your admin.");
+    async function bootstrapSession() {
+      const authParams = readAuthParams();
+
+      if (authParams.error || authParams.errorDescription) {
+        if (active) {
+          setMessage(authParams.errorDescription || authParams.error || "Unable to open invitation link.");
+          setHasSession(false);
+          setBootstrapping(false);
+        }
+        return;
+      }
+
+      try {
+        if (authParams.accessToken && authParams.refreshToken) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: authParams.accessToken,
+            refresh_token: authParams.refreshToken,
+          });
+
+          if (error) {
+            throw error;
+          }
+
+          if (active && data.session?.user?.email) {
+            setHasSession(true);
+            setUserEmail(data.session.user.email);
+            setBootstrapping(false);
+            return;
+          }
+        }
+
+        if (authParams.code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(authParams.code);
+
+          if (error) {
+            throw error;
+          }
+
+          if (active && data.session?.user?.email) {
+            setHasSession(true);
+            setUserEmail(data.session.user.email);
+            setBootstrapping(false);
+            return;
+          }
+        }
+
+        if (authParams.tokenHash) {
+          const otpType = authParams.type === "invite" ? "invite" : "recovery";
+          const { data, error } = await supabase.auth.verifyOtp({
+            token_hash: authParams.tokenHash,
+            type: otpType,
+          });
+
+          if (error) {
+            throw error;
+          }
+
+          if (active && data.session?.user?.email) {
+            setHasSession(true);
+            setUserEmail(data.session.user.email);
+            setBootstrapping(false);
+            return;
+          }
+        }
+
+        const { data } = await supabase.auth.getSession();
+
+        if (active && data.session?.user?.email) {
+          setHasSession(true);
+          setUserEmail(data.session.user.email);
+          setBootstrapping(false);
+          return;
+        }
+
+        if (active) {
+          setHasSession(false);
+          setMessage("Invalid or expired invitation link. Please request a new one from your admin.");
+          setBootstrapping(false);
+        }
+      } catch (err: any) {
+        if (active) {
+          setHasSession(false);
+          setMessage(err?.message || "Unable to verify the invitation link. Please request a new one from your admin.");
+          setBootstrapping(false);
+        }
+      }
     }
-  }
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+
+      if ((event === "SIGNED_IN" || event === "PASSWORD_RECOVERY" || event === "USER_UPDATED") && session?.user?.email) {
+        setHasSession(true);
+        setUserEmail(session.user.email);
+        setBootstrapping(false);
+      }
+    });
+
+    void bootstrapSession();
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   function validatePassword(pwd: string) {
     const regex = /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/;
@@ -158,7 +281,10 @@ export default function SetPasswordPage() {
             className={`mb-6 p-4 rounded-xl border ${
               message.includes("successfully")
                 ? "bg-green-50 border-green-200 text-green-700"
-                : message.includes("error") || message.includes("must")
+                : message.toLowerCase().includes("error") ||
+                  message.toLowerCase().includes("must") ||
+                  message.toLowerCase().includes("invalid") ||
+                  message.toLowerCase().includes("unable")
                 ? "bg-red-50 border-red-200 text-red-700"
                 : "bg-amber-50 border-amber-200 text-amber-700"
             }`}
@@ -166,6 +292,12 @@ export default function SetPasswordPage() {
             <p className="text-sm font-medium">{message}</p>
           </div>
         )}
+
+        {bootstrapping ? (
+          <div className="mb-6 p-4 rounded-xl border bg-slate-50 border-slate-200 text-slate-700">
+            <p className="text-sm font-medium">Verifying your invitation link...</p>
+          </div>
+        ) : null}
 
         {!hasSupabaseConfig ? (
           <div className="mb-6 p-4 rounded-xl border bg-amber-50 border-amber-200 text-amber-700">
@@ -230,7 +362,7 @@ export default function SetPasswordPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || bootstrapping}
               className="w-full mt-6 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed text-white font-semibold py-3 px-4 rounded-xl transition duration-200"
             >
               {loading ? "Setting Password..." : "Set Password & Continue"}

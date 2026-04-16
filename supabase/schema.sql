@@ -5,7 +5,7 @@ create table if not exists user_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
   email text unique,
-  role text not null default 'worker' check (role in ('admin','manager','payroll','worker')),
+  role text not null default 'worker' check (role in ('admin','manager','payroll','safety','worker')),
   created_at timestamptz not null default now()
 );
 
@@ -223,6 +223,56 @@ set search_path = public
 as $$
   select id from employees where user_id = auth.uid() limit 1
 $$;
+
+create or replace function public.link_employee_to_auth_user()
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_employee_id uuid;
+begin
+  if auth.uid() is null then
+    return null;
+  end if;
+
+  select e.id
+  into v_employee_id
+  from employees e
+  where e.user_id = auth.uid()
+  limit 1;
+
+  if v_employee_id is not null then
+    return v_employee_id;
+  end if;
+
+  v_email := nullif(trim(auth.jwt() ->> 'email'), '');
+  if v_email is null then
+    return null;
+  end if;
+
+  update employees e
+  set user_id = auth.uid()
+  where e.id = (
+    select e2.id
+    from employees e2
+    where e2.user_id is null
+      and e2.app_access_enabled = true
+      and e2.email is not null
+      and lower(e2.email) = lower(v_email)
+    order by e2.created_at asc
+    limit 1
+  )
+  returning e.id into v_employee_id;
+
+  return v_employee_id;
+end;
+$$;
+
+revoke all on function public.link_employee_to_auth_user() from public;
+grant execute on function public.link_employee_to_auth_user() to authenticated;
 
 create or replace function public.haversine_meters(lat1 numeric, lng1 numeric, lat2 numeric, lng2 numeric)
 returns numeric
@@ -509,7 +559,7 @@ language sql
 stable
 as $$
   select (
-    public.my_role() in ('admin','manager')
+    public.my_role() in ('admin','manager','safety')
     or exists (
       select 1
       from flha_jobsite_authorizers a
@@ -577,13 +627,13 @@ with check (
   )
 );
 create policy "flha acknowledgements leaders manage" on flha_acknowledgements for all
-using (public.my_role() in ('admin','manager'))
-with check (public.my_role() in ('admin','manager'));
+using (public.my_role() in ('admin','manager','safety'))
+with check (public.my_role() in ('admin','manager','safety'));
 
 create policy "flha authorizers read" on flha_jobsite_authorizers for select using (auth.role() = 'authenticated');
 create policy "flha authorizers manage" on flha_jobsite_authorizers for all
-using (public.my_role() in ('admin','manager'))
-with check (public.my_role() in ('admin','manager'));
+using (public.my_role() in ('admin','manager','safety'))
+with check (public.my_role() in ('admin','manager','safety'));
 
 
 -- =========================
