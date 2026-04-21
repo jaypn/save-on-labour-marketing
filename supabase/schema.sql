@@ -626,6 +626,29 @@ with check (
       and f.status = 'published'
   )
 );
+create policy "flha acknowledgements worker update" on flha_acknowledgements for update
+using (
+  exists (
+    select 1
+    from employees e
+    where e.id = flha_acknowledgements.employee_id
+      and e.user_id = auth.uid()
+  )
+)
+with check (
+  exists (
+    select 1
+    from employees e
+    where e.id = flha_acknowledgements.employee_id
+      and e.user_id = auth.uid()
+  )
+  and exists (
+    select 1
+    from flha_forms f
+    where f.id = flha_acknowledgements.flha_id
+      and f.status = 'published'
+  )
+);
 create policy "flha acknowledgements leaders manage" on flha_acknowledgements for all
 using (public.my_role() in ('admin','manager','safety'))
 with check (public.my_role() in ('admin','manager','safety'));
@@ -738,3 +761,20 @@ with check (
     or (storage.foldername(name))[1] = public.current_employee_id()::text
   )
 );
+
+-- Auto-link auth users to their employee record by email when they first sign up.
+-- This ensures user_id is always populated so all worker RLS policies work correctly.
+create or replace function public.link_employee_user_id()
+returns trigger language plpgsql security definer as $$
+begin
+  update public.employees
+  set user_id = new.id
+  where email = new.email and user_id is null;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.link_employee_user_id();
