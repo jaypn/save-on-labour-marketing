@@ -18,6 +18,7 @@
     "dev:marketing": "npm --workspace apps/marketing run dev"
   },
   "dependencies": {
+    "expo": "^55.0.15",
     "styled-components": "^6.4.0"
   },
   "overrides": {
