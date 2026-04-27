@@ -7,3 +7,4 @@ node_modules/
 apps/admin/node_modules/
 apps/marketing/node_modules/
 apps/mobile/node_modules/
+.vercel

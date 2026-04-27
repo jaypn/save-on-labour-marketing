@@ -75,6 +75,7 @@ export default function SetPasswordPage() {
 
       try {
         if (authParams.accessToken && authParams.refreshToken) {
+          if (!supabase) throw new Error("Supabase is not configured.");
           const { data, error } = await supabase.auth.setSession({
             access_token: authParams.accessToken,
             refresh_token: authParams.refreshToken,
@@ -93,6 +94,7 @@ export default function SetPasswordPage() {
         }
 
         if (authParams.code) {
+          if (!supabase) throw new Error("Supabase is not configured.");
           const { data, error } = await supabase.auth.exchangeCodeForSession(authParams.code);
 
           if (error) {
@@ -108,6 +110,7 @@ export default function SetPasswordPage() {
         }
 
         if (authParams.tokenHash) {
+          if (!supabase) throw new Error("Supabase is not configured.");
           const otpType = authParams.type === "invite" ? "invite" : "recovery";
           const { data, error } = await supabase.auth.verifyOtp({
             token_hash: authParams.tokenHash,
@@ -126,9 +129,9 @@ export default function SetPasswordPage() {
           }
         }
 
-        const { data } = await supabase.auth.getSession();
+        const { data } = await supabase?.auth.getSession() ?? { data: null };
 
-        if (active && data.session?.user?.email) {
+        if (active && data?.session?.user?.email) {
           setHasSession(true);
           setUserEmail(data.session.user.email);
           setBootstrapping(false);
