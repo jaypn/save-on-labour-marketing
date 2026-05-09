@@ -51,29 +51,29 @@ export default function ProjectGrid({ projects }: Props) {
               </div>
 
               <div className="before-after-images">
-                {beforeImageUrl ? (
+                {afterImageUrl ? (
                   <div className="before-after-image-block">
                     <span>Before</span>
                     <img
-                      src={beforeImageUrl}
+                      src={afterImageUrl}
                       alt={`${project.title} before`}
                       className="zoomable-image"
                       onClick={() =>
-                        setLightbox({ url: beforeImageUrl, alt: `${project.title} before` })
+                        setLightbox({ url: afterImageUrl, alt: `${project.title} before` })
                       }
                     />
                   </div>
                 ) : null}
 
-                {afterImageUrl ? (
+                {beforeImageUrl ? (
                   <div className="before-after-image-block">
                     <span>After</span>
                     <img
-                      src={afterImageUrl}
+                      src={beforeImageUrl}
                       alt={`${project.title} after`}
                       className="zoomable-image"
                       onClick={() =>
-                        setLightbox({ url: afterImageUrl, alt: `${project.title} after` })
+                        setLightbox({ url: beforeImageUrl, alt: `${project.title} after` })
                       }
                     />
                   </div>
